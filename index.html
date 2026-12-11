@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narrative War Room</title>
+<style>
+:root {
+  --bg: #05080c; --panel: #0a0f15; --panel2: #0e151d; --line: #17222d; --line2: #22303e;
+  --text: #d9e1ea; --dim: #6c7b8d; --mute: #3d4a58;
+  --teal: #22d3c5; --green: #2fd27a; --red: #f0524f; --amber: #f2b14c; --blue: #6b8cff;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 12px/1.45 var(--mono); -webkit-font-smoothing: antialiased; background:
+  radial-gradient(1200px 500px at 70% -10%, rgba(34,211,197,.06), transparent 60%), var(--bg); min-height: 100vh; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--teal); }
+:focus-visible { outline: 1px solid var(--teal); outline-offset: 2px; }
+.up { color: var(--green); } .down { color: var(--red); } .na { color: var(--mute); } .amber { color: var(--amber); }
+.lbl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.tag { font-size: 9px; letter-spacing: .1em; padding: 1px 5px; border-radius: 3px; border: 1px solid; text-transform: uppercase; white-space: nowrap; }
+.tag.derived { color: var(--amber); border-color: rgba(242,177,76,.4); background: rgba(242,177,76,.08); }
+.tag.obs { color: var(--teal); border-color: rgba(34,211,197,.4); background: rgba(34,211,197,.08); }
+.tag.wait { color: var(--dim); border-color: var(--line2); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* top bar */
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px; padding: 10px 20px;
+  background: rgba(5,8,12,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.brand { font-size: 11px; letter-spacing: .32em; line-height: 1.25; color: var(--dim); }
+.brand b { color: var(--text); font-weight: 600; }
+.pills { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel); }
+.pills button { padding: 5px 14px; border-radius: 999px; font-size: 10.5px; letter-spacing: .12em; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+.pills button[aria-selected="true"] { color: var(--teal); background: rgba(34,211,197,.1); box-shadow: inset 0 0 0 1px rgba(34,211,197,.45); }
+.crumb { display: flex; flex-direction: column; }
+.crumb .lbl { color: var(--teal); font-size: 9px; }
+.crumb b { font-size: 13px; }
+.grow { flex: 1; }
+.live { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 10.5px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(47,210,122,.6); animation: pulse 2s infinite; }
+.dot.busy { background: var(--amber); }
+@keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(47,210,122,0); } 100% { box-shadow: 0 0 0 0 rgba(47,210,122,0); } }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); }
+.seg button { padding: 3px 9px; border-radius: 4px; font-size: 10px; letter-spacing: .1em; color: var(--dim); }
+.seg button[aria-pressed="true"] { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line2); }
+.btn { padding: 5px 12px; border: 1px solid rgba(34,211,197,.5); border-radius: 6px; color: var(--teal); font-size: 10.5px; letter-spacing: .1em; background: rgba(34,211,197,.06); }
+.btn:hover { background: rgba(34,211,197,.14); }
+.btn:disabled { opacity: .5; cursor: wait; }
+
+main { padding: 16px 20px 40px; max-width: 1680px; margin: 0 auto; display: grid; gap: 14px; }
+.panel { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.ph { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.ph h2 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.ph h2 span { color: var(--dim); font-weight: 400; }
+.pb { padding: 12px 14px; }
+.info { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line2); color: var(--dim); font-size: 9px; display: inline-grid; place-items: center; cursor: help; flex: none; }
+
+/* KPI strip */
+.strip { display: grid; grid-template-columns: repeat(5, 1fr); }
+.kcell { padding: 12px 16px 14px; border-left: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.kcell:first-child { border-left: 0; }
+.khead { display: flex; gap: 6px; align-items: center; }
+.kbig { font-size: 20px; font-weight: 600; letter-spacing: .02em; }
+.ksub { color: var(--dim); font-size: 10.5px; }
+.segs { display: flex; gap: 3px; }
+.segs i { width: 18px; height: 5px; border-radius: 2px; background: var(--line2); }
+.hbar { width: 150px; height: 5px; border-radius: 3px; background: var(--line2); display: flex; overflow: hidden; }
+.dom { display: grid; grid-template-columns: 30px 90px 44px; gap: 6px; align-items: center; font-size: 10px; color: var(--dim); }
+.dom .hbar { width: 90px; height: 4px; }
+.ring { display: flex; align-items: center; gap: 12px; }
+
+/* layout */
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.row2 { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 14px; align-items: start; }
+.side { display: grid; gap: 14px; }
+
+/* treemap */
+.tm { position: relative; height: 520px; margin: 12px 14px 14px; }
+.tile { position: absolute; padding: 2px; }
+.tile button { width: 100%; height: 100%; border-radius: 8px; text-align: left; padding: 10px 11px; display: flex; flex-direction: column; justify-content: space-between;
+  border: 1px solid rgba(255,255,255,.05); overflow: hidden; transition: filter .15s, box-shadow .15s; }
+.tile button:hover { filter: brightness(1.25); }
+.tile button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--teal), 0 0 24px rgba(34,211,197,.35); }
+.tile .tn { font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.tile .ts { font-size: 9.5px; color: rgba(255,255,255,.45); margin-top: 1px; }
+.tile .tv { align-self: flex-end; font-size: 15px; font-weight: 600; }
+.tile.big .tn { font-size: 20px; } .tile.big .tv { font-size: 26px; }
+.tile.sm .ts { display: none; } .tile.sm .tn { font-size: 11px; } .tile.sm .tv { font-size: 12px; }
+.tlegend { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--dim); }
+.tlegend i { width: 90px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7a1a1f, #1a222c, #136b40); }
+
+/* drill-in */
+.dprice { display: flex; align-items: baseline; gap: 10px; }
+.dprice b { font-size: 24px; font-weight: 600; }
+.chart { width: 100%; height: 110px; display: block; margin: 8px 0 4px; }
+.vbadge { font-size: 10px; padding: 2px 8px; border-radius: 4px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.v-hype { color: var(--amber); background: rgba(242,177,76,.12); }
+.v-confirmed, .v-inflow, .v-accumulation { color: var(--green); background: rgba(47,210,122,.12); }
+.v-cooling, .v-outflow { color: var(--red); background: rgba(240,82,79,.12); }
+.v-steady, .v-unknown { color: var(--dim); background: rgba(108,123,141,.12); }
+.insight { margin: 10px 0; color: #b7c1cd; font-size: 11.5px; line-height: 1.55; border-left: 2px solid var(--teal); padding-left: 10px; }
+.mini { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0; }
+.mini div { background: var(--panel); padding: 8px 10px; }
+.mini b { display: block; font-size: 14px; margin-top: 2px; }
+.gauge { display: grid; grid-template-columns: 46px 1fr 26px; gap: 8px; align-items: center; font-size: 10px; color: var(--dim); margin: 5px 0; }
+.gauge .hbar { width: auto; position: relative; }
+.gauge .hbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--dim); }
+.list { display: grid; }
+.li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.li:first-child { border-top: 0; }
+.li .sym { font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+.li .sub { color: var(--dim); font-size: 9.5px; }
+.li img { width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; margin-right: 6px; }
+.tokens .li { grid-template-columns: 80px 1fr auto; }
+.grp { font-size: 9.5px; letter-spacing: .14em; margin: 8px 0 2px; }
+.movers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+
+/* tables */
+.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tbl th, .tbl td { padding: 7px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl th { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 500; position: sticky; top: 0; background: var(--panel2); }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl tbody tr { cursor: pointer; }
+.tbl tbody tr:hover { background: rgba(34,211,197,.04); }
+.tbl tr.sel { background: rgba(34,211,197,.07); }
+.scroll { overflow: auto; max-height: 560px; }
+.bb { display: inline-block; width: 60px; height: 4px; border-radius: 2px; background: var(--red); vertical-align: middle; overflow: hidden; }
+.bb i { display: block; height: 100%; background: var(--green); }
+
+/* radar */
+.map { width: 100%; height: auto; display: block; }
+.story { padding: 12px 14px; font-size: 12px; line-height: 1.6; color: #c3ccd6; border-bottom: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 14px; font-size: 10px; color: var(--dim); border-top: 1px solid var(--line); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.div { display: grid; grid-template-columns: 110px 1fr 76px; gap: 8px; align-items: center; padding: 5px 0; font-size: 11px; }
+.div .track { position: relative; height: 8px; }
+.div .track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line2); }
+.div .track i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+.qtabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.qtabs button { padding: 10px 12px; font-size: 10.5px; color: var(--dim); border-bottom: 2px solid transparent; white-space: nowrap; }
+.qtabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--teal); }
+.explain { padding: 10px 14px 0; color: var(--dim); font-size: 11px; }
+.empty { padding: 28px 14px; text-align: center; color: var(--dim); }
+.notice { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border: 1px dashed var(--line2); border-radius: 10px; color: var(--dim); font-size: 11px; }
+
+/* reports */
+.report { padding: 6px 24px 24px; font: 13px/1.65 ui-sans-serif, system-ui, -apple-system, sans-serif; color: #c9d2dc; max-width: 860px; }
+.report h1, .report h2, .report h3 { font-family: var(--mono); color: var(--text); margin: 1.3em 0 .4em; }
+.report h1 { font-size: 18px; } .report h2 { font-size: 14px; color: var(--teal); } .report h3 { font-size: 13px; }
+.rlist button { display: block; width: 100%; text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--dim); }
+.rlist button[aria-current="true"] { color: var(--teal); background: rgba(34,211,197,.06); }
+
+.loading { display: grid; place-items: center; min-height: 60vh; color: var(--dim); gap: 10px; }
+@media (max-width: 1200px) { .row, .row2 { grid-template-columns: 1fr !important; } .strip { grid-template-columns: repeat(3, 1fr); } .kcell:nth-child(4) { border-left: 0; } }
+@media (max-width: 760px) { .strip { grid-template-columns: 1fr 1fr; } .top { flex-wrap: wrap; } .crumb { display: none; } .tm { height: 420px; } .movers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>NARRATIVE</b><br>WAR ROOM</div>
+  <nav class="pills" role="tablist">
+    <button role="tab" data-tab="war" aria-selected="true">◉ WAR ROOM</button>
+    <button role="tab" data-tab="radar" aria-selected="false">◎ RADAR</button>
+    <button role="tab" data-tab="reports" aria-selected="false">☰ REPORTS</button>
+  </nav>
+  <div class="crumb"><span class="lbl" id="crumbL">War room</span><b id="crumbT">Hype vs Money</b></div>
+  <span class="grow"></span>
+  <span class="live" aria-live="polite"><i class="dot" id="dot"></i><span id="status">CONNECTING</span></span>
+  <div class="seg" role="group" aria-label="Time window"><button data-win="24" aria-pressed="false">24H</button><button data-win="168" aria-pressed="true">7D</button></div>
+  <button class="btn" id="refresh">↻ REFRESH</button>
+</header>
+<main id="app"><div class="loading"><i class="dot busy"></i>Loading market data…</div></main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const usd = (x) => { if (x == null || !isFinite(x)) return '—'; const a = Math.abs(x); const s = a >= 1e12 ? (a / 1e12).toFixed(2) + 'T' : a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(0) + 'K' : a.toFixed(0); return (x < 0 ? '-$' : '$') + s; };
+const price = (x) => (x == null ? '—' : x >= 1 ? '$' + x.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '$' + x.toPrecision(3));
+const sp = (x, d = 2) => (x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + x.toFixed(d) + '%');
+const cls = (x) => (x == null ? 'na' : x > 0 ? 'up' : x < 0 ? 'down' : '');
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'now' : m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+const span = (h) => (h >= 36 ? `${Math.round(h / 24)}d` : `${Math.max(1, Math.round(h))}h`);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const info = (t) => `<span class="info" title="${esc(t)}">?</span>`;
+
+const ui = { tab: location.hash.slice(1) || 'war', win: 168, metric: 'mc7', sel: null, q: 'gaining', report: null };
+let S = null;
+const winL = () => (ui.win === 24 ? '24H' : '7D');
+const N = (id) => S.narratives.find((n) => n.id === id);
+
+// ---------- shared bits ----------
+function area(vals, h = 110, w = 320) {
+  if (!vals || vals.length < 2) return `<div class="empty">No chart data</div>`;
+  const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1;
+  const line = vals.map((v, i) => `${((i / (vals.length - 1)) * w).toFixed(1)},${(h - 6 - ((v - lo) / r) * (h - 12)).toFixed(1)}`).join(' ');
+  const c = vals.at(-1) >= vals[0] ? 'var(--green)' : 'var(--red)';
+  const id = 'g' + Math.random().toString(36).slice(2, 7);
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${h} ${line} ${w},${h}" fill="url(#${id})"/><polyline points="${line}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function bars(vals, w = 44, h = 16) {
+  if (!vals?.length) return '';
+  const v = vals.slice(-10), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, bw = w / v.length;
+  const c = v.at(-1) >= v[0] ? 'var(--green)' : 'var(--red)';
+  return `<svg width="${w}" height="${h}" aria-hidden="true">${v.map((x, i) => { const bh = 2 + ((x - lo) / r) * (h - 3); return `<rect x="${i * bw}" y="${h - bh}" width="${bw - 1.5}" height="${bh}" fill="${c}" opacity="${0.45 + (i / v.length) * 0.55}"/>`; }).join('')}</svg>`;
+}
+
+function spark(series, w = 80, h = 18) {
+  const ys = (series || []).map((x) => (Array.isArray(x) ? x[1] : x));
+  if (ys.length < 2) return '<span class="tag wait">collecting</span>';
+  const lo = Math.min(...ys), hi = Math.max(...ys), r = hi - lo || 1;
+  const c = ys.at(-1) >= ys[0] ? 'var(--green)' : 'var(--red)';
+  return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline points="${ys.map((y, i) => `${((i / (ys.length - 1)) * w).toFixed(1)},${(h - 1 - ((y - lo) / r) * (h - 2)).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1.4"/></svg>`;
+}
+
+function ring(v, color) {
+  const r = 17, c = 2 * Math.PI * r;
+  return `<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--line2)" stroke-width="4"/>
+    <circle cx="22" cy="22" r="${r}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c * v) / 100} ${c}" transform="rotate(-90 22 22)"/>
+    <text x="22" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)" font-family="var(--mono)">${v}</text></svg>`;
+}
+
+const kcell = (head, body, sub) => `<div class="kcell"><div class="khead">${head}</div>${body}<div class="ksub">${sub}</div></div>`;
+
+function sumDelta(sectors, w) {
+  const k = sectors.filter((s) => s.liq[w]);
+  if (!k.length) return null;
+  const abs = k.reduce((a, s) => a + s.liq[w].abs, 0), base = k.reduce((a, s) => a + s.reserve - s.liq[w].abs, 0);
+  return { abs, pct: base ? (100 * abs) / base : null, hours: Math.max(...k.map((s) => s.liq[w].hours)) };
+}
+
+// ---------- WAR ROOM ----------
+const METRICS = {
+  mc7: { label: 'MCAP 7D', get: (n) => n.mc7, scale: 15, tip: 'Market cap change over 7 days (top 250 tokens of the category).' },
+  dex: { label: 'DEX VOL 24H', get: (n) => n.dexVolChg24, scale: 80, tip: 'DEX trading volume, last 24h vs previous 24h (all chains).' },
+  liq: { label: 'LIQUIDITY', get: (n) => n.liq[ui.win]?.pct ?? null, scale: 10, tip: 'Observed change in DEX liquidity for the category across our snapshots.' },
+};
+
+function warStrip() {
+  const ns = S.narratives, g = S.global;
+  const withMc = ns.filter((n) => n.mc7 != null), ups = withMc.filter((n) => n.mc7 > 0).length;
+  const avg = withMc.reduce((a, n) => a + n.mc7, 0) / (withMc.length || 1);
+  const regime = avg > 3 ? ['RISK-ON', 'up'] : avg < -3 ? ['RISK-OFF', 'down'] : ['NEUTRAL', 'amber'];
+  const withM = ns.filter((n) => n.money != null);
+  const conf = Math.round(withM.reduce((a, n) => a + n.money, 0) / (withM.length || 1));
+  const hype = ns.filter((n) => n.verdict.key === 'hype').length;
+  const tok = ns.reduce((a, n) => a + n.trackedTokens, 0), upTok = ns.reduce((a, n) => a + Math.round(((n.breadth7 ?? 0) * n.trackedTokens) / 100), 0);
+  const br = tok ? Math.round((100 * upTok) / tok) : null;
+  const solLiq = S.radar.sectors.reduce((a, s) => a + s.reserve, 0);
+  const solChg = sumDelta(S.radar.sectors, ui.win);
+  const alt = g ? 100 - g.btc - g.eth : null;
+  const confC = conf >= 55 ? 'up' : conf <= 45 ? 'down' : 'amber';
+  return `<section class="panel strip">
+    ${kcell(`<span class="lbl">Market regime</span><span class="tag derived">derived</span>`,
+      `<div class="kbig ${regime[1]}">${regime[0]}</div><div class="segs">${ns.map((n) => `<i style="background:${n.mc7 == null ? 'var(--line2)' : n.mc7 > 0 ? 'var(--green)' : 'var(--red)'}" title="${esc(n.name)} ${sp(n.mc7)}"></i>`).join('')}</div>`,
+      `${ups}/${withMc.length} narratives up · avg 7d <span class="${cls(avg)}">${sp(avg)}</span>`)}
+    ${kcell(`<span class="lbl">Money confirmation</span>${info('Average "Money" gauge across narratives. 50 = capital flat. Above 50 = liquidity / market cap growing.')}`,
+      `<div class="ring">${ring(conf, `var(--${confC === 'up' ? 'green' : confC === 'down' ? 'red' : 'amber'})`)}<div style="text-align:left"><div class="${confC}">${conf >= 55 ? 'Capital arriving' : conf <= 45 ? 'Capital leaving' : 'Mixed'}</div><div class="ksub">${hype} narrative${hype === 1 ? '' : 's'} hype &gt; money</div></div></div>`, '')}
+    ${kcell(`<span class="lbl">Crypto market</span>`,
+      g ? `<div class="kbig num">${usd(g.mcap)} <span style="font-size:12px" class="${cls(g.mcap24)}">${sp(g.mcap24)}</span></div>
+        <div>${[['BTC', g.btc, 'var(--amber)'], ['ETH', g.eth, 'var(--blue)'], ['ALT', alt, 'var(--teal)']].map(([k, v, c]) => `<div class="dom"><span>${k}</span><span class="hbar"><i style="width:${v}%;background:${c}"></i></span><span class="num">${v.toFixed(1)}%</span></div>`).join('')}</div>` : '<div class="kbig na">—</div>',
+      g ? `24h volume ${usd(g.vol)}` : 'global data unavailable')}
+    ${kcell(`<span class="lbl">Breadth · 7d</span><span class="tag derived">derived</span>`,
+      `<div class="kbig ${br >= 50 ? 'up' : 'down'}">${br ?? '—'}% <span style="font-size:11px;color:var(--dim)">up</span></div><div class="hbar"><i style="width:${br}%;background:var(--green)"></i><i style="flex:1;background:var(--red)"></i></div>`,
+      `${upTok.toLocaleString()} ↑ · ${(tok - upTok).toLocaleString()} ↓ of ${tok.toLocaleString()} tokens`)}
+    ${kcell(`<span class="lbl">Solana DEX liquidity</span>${solChg ? '<span class="tag obs">observed</span>' : '<span class="tag wait">collecting</span>'}`,
+      `<div class="kbig num">${usd(solLiq)}</div><div class="hbar">${S.radar.sectors.filter((s) => s.reserve).map((s, i) => `<i style="width:${(100 * s.reserve) / solLiq}%;background:hsl(${170 + i * 22} 60% ${45 + (i % 2) * 12}%)" title="${esc(s.name)} ${usd(s.reserve)}"></i>`).join('')}</div>`,
+      solChg ? `<span class="${cls(solChg.abs)}">${usd(solChg.abs)} (${sp(solChg.pct, 1)})</span> over ${span(solChg.hours)}` : `${Object.keys(S.radar.pools).length} pools · baseline building`)}
+  </section>`;
+}
+
+function squarify(items, x, y, w, h) {
+  const out = [], total = items.reduce((a, b) => a + b.v, 0);
+  let rest = items.map((i) => ({ ...i, a: (i.v / total) * w * h }));
+  while (rest.length) {
+    const short = Math.min(w, h);
+    const worst = (r) => { const s = r.reduce((a, b) => a + b.a, 0), mx = Math.max(...r.map((q) => q.a)), mn = Math.min(...r.map((q) => q.a)); return Math.max((short * short * mx) / (s * s), (s * s) / (short * short * mn)); };
+    const row = [rest[0]];
+    let i = 1;
+    while (i < rest.length && worst([...row, rest[i]]) <= worst(row)) row.push(rest[i++]);
+    const s = row.reduce((a, b) => a + b.a, 0);
+    if (w >= h) { const cw = s / h; let cy = y; for (const r of row) { const rh = r.a / cw; out.push({ ...r, x, y: cy, w: cw, h: rh }); cy += rh; } x += cw; w -= cw; }
+    else { const rh = s / w; let cx = x; for (const r of row) { const rw = r.a / rh; out.push({ ...r, x: cx, y, w: rw, h: rh }); cx += rw; } y += rh; h -= rh; }
+    rest = rest.slice(i);
+  }
+  return out;
+}
+
+function tileBg(v, scale) {
+  if (v == null) return 'linear-gradient(160deg,#151c25,#10161d)';
+  const a = clamp(Math.abs(v) / scale, 0.12, 1);
+  return v >= 0
+    ? `linear-gradient(160deg, rgba(25,${Math.round(110 + 60 * a)},70,${0.25 + 0.5 * a}), rgba(10,40,26,${0.5 + 0.3 * a}))`
+    : `linear-gradient(160deg, rgba(${Math.round(120 + 60 * a)},28,34,${0.25 + 0.5 * a}), rgba(45,10,14,${0.5 + 0.3 * a}))`;
+}
+
+function treemap() {
+  const m = METRICS[ui.metric];
+  // shortcut: sizes use cap^0.6 so small narratives stay clickable; switch to linear if exact weighting matters.
+  const items = S.narratives.map((n) => ({ n, v: Math.pow(n.marketCap ?? n.liquidity ?? 1e6, 0.6) })).sort((a, b) => b.v - a.v);
+  const tiles = squarify(items, 0, 0, 1000, 520);
+  return `<div class="tm">${tiles.map(({ n, x, y, w, h }) => {
+    const v = m.get(n), size = w * h > 90000 ? 'big' : w < 120 || h < 80 ? 'sm' : '';
+    return `<div class="tile ${size}" style="left:${x / 10}%;top:${(y / 520) * 100}%;width:${w / 10}%;height:${(h / 520) * 100}%">
+      <button data-sel="${n.id}" aria-pressed="${ui.sel === n.id}" style="background:${tileBg(v, m.scale)}" title="${esc(n.name)} · ${esc(n.verdict.label)} · market cap ${usd(n.marketCap)}">
+        <div><div class="tn">${esc(n.name.toUpperCase())}</div><div class="ts">${esc(n.verdict.label)} · ${usd(n.marketCap ?? n.liquidity)}</div></div>
+        <div class="tv ${cls(v)}">${v == null ? '<span class="tag wait">collecting</span>' : sp(v)}</div>
+      </button></div>`;
+  }).join('')}</div>`;
+}
+
+function drill() {
+  const n = N(ui.sel), liq = n.liq[ui.win], np = ui.win === 24 ? n.newPools24 : n.newPools7;
+  return `<section class="panel">
+    <div class="ph"><h2>${esc(n.name.toUpperCase())} <span>· drill-in</span></h2><span class="grow"></span><span class="vbadge v-${n.verdict.key}">${esc(n.verdict.label)}</span></div>
+    <div class="pb">
+      <div class="dprice"><b class="num">${usd(n.marketCap ?? n.liquidity)}</b><span class="${cls(n.mc7)}">${sp(n.mc7)} 7d</span></div>
+      <div class="lbl" style="margin-top:2px">${n.marketCap ? 'Sector market cap · 7d curve' : 'DEX liquidity · no market category'}</div>
+      ${n.curve?.length ? area(n.curve) : ''}
+      <div class="insight">${esc(n.insight)}</div>
+      <div class="gauge" title="Attention: trading volume change. 50 = flat."><span>HYPE</span><span class="hbar"><i style="width:${n.hype ?? 0}%;background:var(--amber)"></i></span><span class="num">${n.hype ?? '—'}</span></div>
+      <div class="gauge" title="Capital: liquidity change, or market cap until liquidity has history. 50 = flat."><span>MONEY</span><span class="hbar"><i style="width:${n.money ?? 0}%;background:var(--green)"></i></span><span class="num">${n.money ?? '—'}</span></div>
+      <div class="mini">
+        <div><span class="lbl">DEX vol 24h</span><b class="${cls(n.dexVolChg24)}">${sp(n.dexVolChg24, 1)}</b><span class="ksub">${usd(n.dexVol24)}</span></div>
+        <div><span class="lbl">Liquidity ${liq ? span(liq.hours) : ''}</span><b class="${liq ? cls(liq.pct) : 'na'}">${liq ? sp(liq.pct, 1) : '—'}</b><span class="ksub">${usd(n.liquidity)}${liq?.partial ? ' · partial' : ''}</span></div>
+        <div><span class="lbl">New pools ${winL()}</span><b>${np ?? '—'}${n.newPoolsCapped && ui.win === 168 && np != null ? '+' : ''}</b><span class="ksub">all chains</span></div>
+        <div><span class="lbl">Breadth 7d</span><b class="${n.breadth7 == null ? 'na' : n.breadth7 >= 50 ? 'up' : 'down'}">${n.breadth7 ?? '—'}%</b><span class="ksub">${n.activeTokens} active tokens</span></div>
+      </div>
+      ${n.top.length ? `<div class="lbl" style="margin-bottom:4px">Top tokens</div><div class="list tokens">${n.top.map((t) => `<div class="li"><span class="sym"><img src="${esc(t.image)}" alt="" loading="lazy">${esc(t.symbol.toUpperCase())}</span><span class="sub">${price(t.price)} · ${usd(t.mcap)}</span><span class="num ${cls(t.p24)}">${sp(t.p24, 1)}</span></div>`).join('')}</div>` : ''}
+    </div></section>`;
+}
+
+function moversPanel() {
+  const row = (t) => `<div class="li"><span>${bars(t.spark)}</span><span><div class="sym">${esc(t.symbol.toUpperCase())} <span class="sub">${esc(t.name)}</span></div><div class="sub">${price(t.price)} · ${esc(t.sector)}</div></span><span class="num ${cls(t.p24)}">${sp(t.p24)}</span></div>`;
+  return `<section class="panel"><div class="ph"><h2>Top movers <span>· narrative tokens ≥ $50M</span></h2><span class="grow"></span><span class="lbl">24H</span></div>
+    <div class="pb movers"><div><div class="grp up">▲ GAINERS</div><div class="list">${S.movers.gainers.map(row).join('')}</div></div>
+    <div><div class="grp down">▼ LOSERS</div><div class="list">${S.movers.losers.map(row).join('')}</div></div></div></section>`;
+}
+
+function quadrant() {
+  const W = 400, H = 300, p = 26;
+  const X = (v) => p + (v / 100) * (W - 2 * p), Y = (v) => H - p - (v / 100) * (H - 2 * p);
+  const maxCap = Math.max(...S.narratives.map((n) => n.marketCap ?? 0)) || 1;
+  const q = (x, y, t, c, anchor) => `<text x="${x}" y="${y}" font-size="9" letter-spacing="1.5" fill="${c}" text-anchor="${anchor}" opacity=".85" font-family="var(--mono)">${t}</text>`;
+  return `<section class="panel"><div class="ph"><h2>Hype vs Money <span>· quadrant</span></h2><span class="grow"></span>${info('Each dot is a narrative. Up = more trading attention. Right = more capital (liquidity, or market cap until liquidity has history). Top-left: hype is running ahead of money.')}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block" role="img" aria-label="Hype vs money scatter">
+      <rect x="${p}" y="${p}" width="${W / 2 - p}" height="${H / 2 - p}" fill="rgba(242,177,76,.06)"/>
+      <rect x="${W / 2}" y="${p}" width="${W / 2 - p}" height="${H / 2 - p}" fill="rgba(47,210,122,.05)"/>
+      <rect x="${p}" y="${H / 2}" width="${W / 2 - p}" height="${H / 2 - p}" fill="rgba(240,82,79,.05)"/>
+      <line x1="${W / 2}" y1="${p}" x2="${W / 2}" y2="${H - p}" stroke="var(--line2)" stroke-dasharray="3 3"/><line x1="${p}" y1="${H / 2}" x2="${W - p}" y2="${H / 2}" stroke="var(--line2)" stroke-dasharray="3 3"/>
+      ${q(p + 6, p + 14, 'HYPE > MONEY', 'var(--amber)', 'start')}${q(W - p - 6, p + 14, 'CONFIRMED', 'var(--green)', 'end')}
+      ${q(p + 6, H - p - 8, 'COOLING', 'var(--red)', 'start')}${q(W - p - 6, H - p - 8, 'ACCUMULATION', 'var(--green)', 'end')}
+      <text x="${W / 2}" y="${H - 7}" font-size="9" fill="var(--dim)" text-anchor="middle" font-family="var(--mono)">MONEY →</text><text x="11" y="${H / 2}" font-size="9" fill="var(--dim)" transform="rotate(-90 11 ${H / 2})" text-anchor="middle" font-family="var(--mono)">HYPE →</text>
+      ${S.narratives.filter((n) => n.hype != null && n.money != null).map((n) => {
+        const r = 4 + 10 * Math.sqrt((n.marketCap ?? 0) / maxCap), x = X(n.money), y = Y(n.hype), on = ui.sel === n.id;
+        return `<g data-sel="${n.id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r}" fill="${on ? 'rgba(34,211,197,.3)' : 'rgba(255,255,255,.06)'}" stroke="${on ? 'var(--teal)' : 'var(--dim)'}" stroke-width="${on ? 2 : 1}"><title>${esc(n.name)}: hype ${n.hype}, money ${n.money}</title></circle>
+          <text x="${x}" y="${y - r - 4}" font-size="9.5" fill="${on ? 'var(--teal)' : 'var(--text)'}" text-anchor="middle" paint-order="stroke" stroke="#0b1118" stroke-width="3" font-family="var(--mono)">${esc(n.name)}</text></g>`;
+      }).join('')}
+    </svg></section>`;
+}
+
+function narrTable() {
+  const rows = [...S.narratives].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0));
+  return `<section class="panel"><div class="ph"><h2>All narratives <span>· click a row to drill in</span></h2></div><div class="scroll"><table class="tbl">
+    <thead><tr><th>Narrative</th><th>Verdict</th><th>Mkt cap</th><th>7D</th><th title="DEX volume 24h vs prior 24h">DEX vol Δ</th><th title="Observed DEX liquidity change">Liq Δ ${winL()}</th><th>New pools</th><th>Active</th><th>Breadth</th><th>7D curve</th></tr></thead>
+    <tbody>${rows.map((n) => { const l = n.liq[ui.win], np = ui.win === 24 ? n.newPools24 : n.newPools7; return `<tr data-sel="${n.id}" class="${ui.sel === n.id ? 'sel' : ''}">
+      <td><b>${esc(n.name)}</b></td><td><span class="vbadge v-${n.verdict.key}">${esc(n.verdict.label)}</span></td><td>${usd(n.marketCap)}</td>
+      <td class="${cls(n.mc7)}">${sp(n.mc7, 1)}</td><td class="${cls(n.dexVolChg24)}">${sp(n.dexVolChg24, 1)}</td><td class="${l ? cls(l.pct) : 'na'}">${l ? sp(l.pct, 1) : '—'}</td>
+      <td>${np ?? '—'}${n.newPoolsCapped && ui.win === 168 && np != null ? '+' : ''}</td><td>${n.activeTokens}</td>
+      <td title="${n.breadth7 ?? '—'}% of tokens up over 7d"><span class="bb"><i style="width:${n.breadth7 ?? 0}%"></i></span></td><td>${n.curve?.length ? spark(n.curve, 70, 16) : '<span class="na">—</span>'}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+}
+
+function war() {
+  if (!ui.sel || !N(ui.sel)) ui.sel = (S.narratives.find((n) => n.verdict.key === 'hype') ?? [...S.narratives].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0))[0]).id;
+  const m = METRICS[ui.metric];
+  const noLiq = S.narratives.every((n) => !n.liq[ui.win]);
+  return `${warStrip()}
+    ${noLiq ? `<div class="notice"><span class="tag wait">collecting</span>Liquidity history is building (one snapshot every ${S.refreshMin} min while the app runs). Until then, MONEY uses 7-day market cap change.</div>` : ''}
+    <div class="row">
+      <section class="panel"><div class="ph"><h2>Heatmap Narratives <span>· market-cap weighted · color = ${m.label}</span></h2>${info(m.tip)}<span class="grow"></span>
+        <div class="seg" role="group" aria-label="Heatmap color">${Object.entries(METRICS).map(([k, v]) => `<button data-metric="${k}" aria-pressed="${ui.metric === k}">${v.label}</button>`).join('')}</div>
+        <span class="tlegend">−<i></i>+</span></div>
+        ${treemap()}</section>
+      <div class="side">${drill()}</div>
+    </div>
+    <div class="row2">${quadrant()}${narrTable()}</div>
+    ${moversPanel()}`;
+}
+
+// ---------- RADAR ----------
+const QS = [
+  ['gaining', 'Attracting liquidity', 'Pools whose liquidity grew most in dollars. Only pools seen in both snapshots count.'],
+  ['losing', 'Losing liquidity', 'Pools whose liquidity fell most in dollars.'],
+  ['hypeNoDepth', 'Volume ↑ · Liquidity ↓', 'Last-6h trading pace above the 24h average while liquidity falls. Thin markets: prices can move sharply.'],
+  ['hotSmall', 'Busy for its size', 'Daily volume ÷ liquidity is over 5× the typical pool. Pools under $20K liquidity hidden.'],
+];
+
+function radarStrip() {
+  const r = S.radar, pools = Object.values(r.pools);
+  const tot = pools.reduce((a, p) => a + p.reserve, 0), vol = pools.reduce((a, p) => a + p.vol24, 0);
+  const d = sumDelta(r.sectors, ui.win), l = r.lists[ui.win];
+  const best = r.sectors.filter((s) => s.liq[ui.win]).sort((a, b) => b.liq[ui.win].abs - a.liq[ui.win].abs)[0];
+  return `<section class="panel strip">
+    ${kcell('<span class="lbl">Pools tracked</span>', `<div class="kbig num">${pools.length}</div>`, `${r.sectors.length} sectors · Solana DEXs`)}
+    ${kcell('<span class="lbl">Tracked liquidity</span>', `<div class="kbig num">${usd(tot)}</div>`, `24h volume ${usd(vol)}`)}
+    ${kcell(`<span class="lbl">Net liquidity ${winL()}</span>${d ? '<span class="tag obs">observed</span>' : '<span class="tag wait">collecting</span>'}`, `<div class="kbig num ${d ? cls(d.abs) : 'na'}">${d ? usd(d.abs) : '—'}</div>`, d ? `${sp(d.pct, 1)} in matched pools · ${span(d.hours)}` : `next snapshot ≤ ${S.refreshMin} min`)}
+    ${kcell('<span class="lbl">Leading sector</span>', `<div class="kbig ${best ? cls(best.liq[ui.win].abs) : 'na'}" style="font-size:16px">${best ? esc(best.name.toUpperCase()) : '—'}</div>`, best ? `${usd(best.liq[ui.win].abs)} (${sp(best.liq[ui.win].pct, 1)})` : 'needs history')}
+    ${kcell(`<span class="lbl">Warning flags</span>${info('Pools where volume accelerates while liquidity drops, plus pools unusually busy for their size.')}`, `<div class="kbig amber num">${l.hypeNoDepth.length + r.hotSmall.length}</div>`, `${l.hypeNoDepth.length} thin-depth · ${r.hotSmall.length} hot-for-size`)}
+  </section>`;
+}
+
+function mapSvg() {
+  const r = S.radar, W = 1160, H = 470, w = ui.win;
+  const hubs = [...r.sectors].filter((s) => s.pools).sort((a, b) => (a.liq[w]?.abs ?? 0) - (b.liq[w]?.abs ?? 0));
+  if (!hubs.length) return '<div class="empty">No Solana pools found yet.</div>';
+  const maxRes = Math.max(...hubs.map((s) => s.reserve)) || 1;
+  const pos = new Map(hubs.map((s, i) => [s.id, { x: (W / hubs.length) * (i + 0.5), y: i % 2 ? H * 0.56 : H * 0.4, r: 14 + 22 * Math.sqrt(s.reserve / maxRes) }]));
+  const color = (l) => (!l ? 'var(--mute)' : l.abs >= 0 ? 'var(--green)' : 'var(--red)');
+  let edges = '', nodes = '', labels = '', arrows = '';
+  const seen = new Set();
+  for (const s of hubs) {
+    const h = pos.get(s.id);
+    const mine = Object.values(r.pools).filter((p) => p.sectors[0] === s.id && !seen.has(p.addr)).sort((a, b) => b.reserve - a.reserve).slice(0, 26);
+    mine.forEach((p, i) => {
+      seen.add(p.addr);
+      const ang = i * 2.39996, dist = h.r + 22 + 22 * Math.sqrt(i); // golden-angle spiral
+      const x = h.x + Math.cos(ang) * dist, y = h.y + Math.sin(ang) * dist * 0.9;
+      const c = color(p.liq[w]), pr = 3 + 7 * Math.sqrt(Math.sqrt(p.reserve / maxRes));
+      edges += `<line x1="${h.x}" y1="${h.y}" x2="${x}" y2="${y}" stroke="${c}" stroke-opacity=".3"/>`;
+      nodes += `<a href="${esc(p.url)}" target="_blank" rel="noopener"><circle cx="${x}" cy="${y}" r="${pr}" fill="#04070a" stroke="${c}" stroke-width="1.4"><title>${esc(p.name)} · ${usd(p.reserve)} · ${p.liq[w] ? sp(p.liq[w].pct, 1) : 'no history yet'}</title></circle></a>`;
+    });
+    const l = s.liq[w];
+    nodes += `<circle cx="${h.x}" cy="${h.y}" r="${h.r + 6}" fill="${color(l)}" opacity=".08"/><circle cx="${h.x}" cy="${h.y}" r="${h.r}" fill="#081017" stroke="${color(l)}" stroke-width="2.5"><title>${esc(s.name)}: ${usd(s.reserve)} in ${s.pools} pools</title></circle>`;
+    const lx = clamp(h.x, 90, W - 90);
+    labels += `<text x="${lx}" y="${h.y + h.r + 88}" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700" font-family="var(--mono)" paint-order="stroke" stroke="#05080c" stroke-width="5">${esc(s.name.toUpperCase())}</text>
+      <text x="${lx}" y="${h.y + h.r + 106}" text-anchor="middle" fill="${color(l)}" font-size="14" font-family="var(--mono)" paint-order="stroke" stroke="#05080c" stroke-width="5">${l ? `${usd(l.abs)} (${sp(l.pct, 1)})` : usd(s.reserve)}</text>`;
+  }
+  // Dashed = assumption: biggest losers to biggest gainers. Not a measured flow.
+  const losers = hubs.filter((s) => s.liq[w]?.abs < 0).slice(0, 2), gainers = hubs.filter((s) => s.liq[w]?.abs > 0).slice(-2);
+  for (const a of losers) for (const b of gainers) {
+    const p = pos.get(a.id), q = pos.get(b.id);
+    arrows += `<path d="M${p.x},${p.y - p.r} Q${(p.x + q.x) / 2},20 ${q.x},${q.y - q.r}" fill="none" stroke="var(--teal)" stroke-width="1.5" stroke-dasharray="6 6" marker-end="url(#arr)" opacity=".8"><title>Possible rotation ${esc(a.name)} → ${esc(b.name)}. Not proven.</title></path>`;
+  }
+  return `<svg class="map" viewBox="0 0 ${W} ${H + 70}" role="img" aria-label="Solana DEX liquidity by sector">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--teal)"/></marker></defs>
+    ${edges}${arrows}${nodes}${labels}</svg>`;
+}
+
+function sectorBars() {
+  const w = ui.win, rows = [...S.radar.sectors].sort((a, b) => (b.liq[w]?.pct ?? -1e9) - (a.liq[w]?.pct ?? -1e9));
+  const mx = Math.max(1, ...rows.map((s) => Math.abs(s.liq[w]?.pct ?? 0)));
+  return rows.map((s) => { const v = s.liq[w]?.pct, wd = v == null ? 0 : (Math.abs(v) / mx) * 50;
+    return `<div class="div"><span>${esc(s.name)}</span><span class="track">${v == null ? '' : `<i style="left:${v >= 0 ? 50 : 50 - wd}%;width:${wd}%;background:${v >= 0 ? 'var(--green)' : 'var(--red)'}"></i>`}</span><span class="num ${cls(v)}" style="text-align:right">${v == null ? '<span class="tag wait">wait</span>' : sp(v, 1)}</span></div>`; }).join('');
+}
+
+function poolTable(addrs) {
+  const P = S.radar.pools;
+  if (!addrs.length) return `<div class="empty">${sumDelta(S.radar.sectors, ui.win) ? 'Nothing matches right now.' : 'Needs two snapshots at least 20 min apart. Keep the app running.'}</div>`;
+  return `<div class="scroll"><table class="tbl"><thead><tr><th>Pool</th><th>Sector</th><th>Liquidity</th><th>Δ ${winL()}</th><th>Volume 24h</th><th title="Volume ÷ liquidity">Turnover</th><th title="Last-6h pace vs 24h average">Pace</th><th title="Green share = buys">Buys/sells</th><th>Price 24h</th></tr></thead><tbody>${addrs.map((a) => {
+    const p = P[a], l = p.liq[ui.win];
+    const sec = p.sectors.map((id) => S.radar.sectors.find((s) => s.id === id)?.name).filter(Boolean).join(', ') || 'Other';
+    const bs = p.buys + p.sells ? (100 * p.buys) / (p.buys + p.sells) : 50;
+    return `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a> <span style="color:var(--dim)">${esc(p.dex ?? '')}</span></td><td style="color:var(--dim)">${esc(sec)}</td><td>${usd(p.reserve)}</td>
+      <td class="${cls(l?.abs)}">${l ? `${usd(l.abs)} <span style="opacity:.7">(${sp(l.pct, 1)})</span>` : '—'}</td><td>${usd(p.vol24)}</td><td>${p.turnover?.toFixed(1) ?? '—'}×</td><td class="${p.accel > 1.2 ? 'amber' : ''}">${p.accel?.toFixed(2) ?? '—'}×</td>
+      <td title="${p.buys.toLocaleString()} buys / ${p.sells.toLocaleString()} sells"><span class="bb"><i style="width:${bs}%"></i></span></td><td class="${cls(p.price24)}">${sp(p.price24, 1)}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+
+function radar() {
+  const r = S.radar, m = r.migration[ui.win], q = QS.find((x) => x[0] === ui.q);
+  return `${radarStrip()}
+    <div class="row">
+      <section class="panel"><div class="ph"><h2>Liquidity Migration Map <span>· Solana · sectors sorted losing → gaining</span></h2><span class="grow"></span>${info('Hubs = sectors, dots = pools (click to open). Color = observed liquidity change. Dashed arrows = possible rotation, an assumption.')}</div>
+        ${mapSvg()}
+        <div class="legend"><span><i style="background:var(--green)"></i>Liquidity grew · observed</span><span><i style="background:var(--red)"></i>Liquidity fell · observed</span><span><i style="background:var(--mute)"></i>No history yet</span><span style="color:var(--teal)">- - → possible rotation (not proven)</span></div></section>
+      <div class="side">
+        <section class="panel"><div class="ph"><h2>Migration read</h2><span class="grow"></span>${m.text ? '<span class="tag obs">observed</span>' : '<span class="tag wait">collecting</span>'}</div>
+          <div class="story">${m.text ? esc(m.text) : `Migration needs two snapshots at least 20 min apart. Next one within ${S.refreshMin} min. Keep the app running to build history.`}${m.partial ? '<br><span class="lbl">tracking started recently · shorter window than selected</span>' : ''}</div>
+          <div class="pb"><div class="lbl" style="margin-bottom:6px">Sector liquidity change · ${winL()}</div>${sectorBars()}</div></section>
+      </div>
+    </div>
+    <section class="panel"><div class="qtabs" role="tablist">${QS.map(([k, l]) => `<button role="tab" data-q="${k}" aria-selected="${ui.q === k}">${l} <span class="na">${(k === 'hotSmall' ? r.hotSmall : r.lists[ui.win][k]).length}</span></button>`).join('')}</div>
+      <div class="explain">${q[2]}</div>${poolTable(ui.q === 'hotSmall' ? r.hotSmall : r.lists[ui.win][ui.q])}</section>`;
+}
+
+// ---------- REPORTS ----------
+function md(src) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\W)[*_](.+?)[*_](?=\W|$)/g, '$1<i>$2</i>');
+  let out = '', inList = false;
+  for (const line of src.split('\n')) {
+    const h = line.match(/^(#{1,3})\s+(.*)/), li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+    if (!li && inList) { out += '</ul>'; inList = false; }
+    if (h) out += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+    else if (li) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inline(li[1])}</li>`; }
+    else if (/^-{3,}$/.test(line.trim())) out += '<hr style="border:0;border-top:1px solid var(--line)">';
+    else if (line.trim()) out += `<p>${inline(line)}</p>`;
+  }
+  return out + (inList ? '</ul>' : '');
+}
+
+async function reports() {
+  const list = await (await fetch('/api/reports')).json();
+  ui.report ??= list[0];
+  const body = ui.report ? await (await fetch('/api/reports/' + ui.report)).text() : '';
+  return `<div class="row" style="grid-template-columns:260px minmax(0,1fr)">
+    <section class="panel"><div class="ph"><h2>Weekly reports</h2></div>
+      <div class="pb"><button class="btn" id="gen" style="width:100%">✎ WRITE THIS WEEK NOW</button><p class="ksub" style="margin:8px 0 0">Auto-written weekly${S.aiEnabled ? ' by DeepSeek' : ''} once 24h of history exists. Saved in reports/.</p></div>
+      <div class="rlist">${list.map((f) => `<button data-report="${esc(f)}" aria-current="${f === ui.report}">${esc(f.replace('.md', ''))}</button>`).join('') || '<div class="empty">No reports yet</div>'}</div></section>
+    <section class="panel"><div class="ph"><h2>${esc(ui.report?.replace('.md', '') ?? 'Report')}</h2><span class="grow"></span><span class="tag derived">AI summary · not advice</span></div>
+      <article class="report">${body ? md(body) : '<div class="empty">The first report is written after 24h of data, or click the button.</div>'}</article></section></div>`;
+}
+
+// ---------- shell ----------
+const CRUMB = { war: ['War room', 'Hype vs Money'], radar: ['Radar', 'Liquidity sweep'], reports: ['Reports', 'Weekly narrative report'] };
+async function render() {
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === ui.tab));
+  document.querySelectorAll('[data-win]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.win === ui.win));
+  [$('#crumbL').textContent, $('#crumbT').textContent] = CRUMB[ui.tab] ?? CRUMB.war;
+  const app = $('#app'), busy = !S || S.status === 'loading' || S.status === 'refreshing';
+  $('#dot').classList.toggle('busy', busy);
+  if (!S?.narratives) { app.innerHTML = S?.status === 'error' ? `<div class="notice">Could not load data: ${esc(S.error)}</div>` : '<div class="loading"><i class="dot busy"></i>Fetching CoinGecko data · first load ≈ 30s</div>'; return; }
+  $('#status').textContent = `${busy ? 'REFRESHING' : 'LIVE'} · UPDATED ${ago(S.updatedAt).toUpperCase()} · ${S.snapshots} SNAPSHOTS`;
+  const y = scrollY;
+  app.innerHTML = ui.tab === 'radar' ? radar() : ui.tab === 'reports' ? await reports() : war();
+  scrollTo(0, y);
+}
+
+async function load() {
+  try { S = await (await fetch('/api/state')).json(); } catch { $('#status').textContent = 'SERVER OFFLINE'; return; }
+  render();
+  if (S.status === 'loading' || S.status === 'refreshing') setTimeout(load, 3000);
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button, [data-sel]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.tab) { ui.tab = d.tab; history.replaceState(null, '', '#' + ui.tab); render(); }
+  else if (d.win) { ui.win = +d.win; render(); }
+  else if (d.metric) { ui.metric = d.metric; render(); }
+  else if (d.sel) { ui.sel = d.sel; render(); }
+  else if (d.q) { ui.q = d.q; render(); }
+  else if (d.report) { ui.report = d.report; render(); }
+  else if (t.id === 'refresh' || t.id === 'gen') {
+    t.disabled = true; const label = t.textContent; t.textContent = 'WORKING…';
+    try {
+      const r = await (await fetch(t.id === 'gen' ? '/api/report' : '/api/refresh', { method: 'POST' })).json();
+      if (r.error) alert(r.error);
+      if (t.id === 'gen') ui.report = r.name;
+      await load();
+    } finally { t.disabled = false; t.textContent = label; }
+  }
+});
+window.addEventListener('hashchange', () => { ui.tab = location.hash.slice(1) || 'war'; render(); });
+load();
+setInterval(load, 5 * 60e3);
+</script>
+</body>
+</html>
