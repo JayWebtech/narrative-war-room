@@ -100,3 +100,13 @@
 .loaderTitle { font-size: var(--text-sm); font-weight: 500; color: var(--foreground); }
 .quadGrid { display: grid; grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 24px; padding: 0 20px 20px; align-items: start; }
 @media (max-width: 900px) { .quadGrid { grid-template-columns: 1fr; } }
+.netWrap { position: relative; margin: 0 20px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--surface-muted); overflow: hidden; }
+.netCanvas { display: block; touch-action: none; cursor: grab; }
+.netCanvas:active { cursor: grabbing; }
+.netControls { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
+.netTip { position: absolute; top: 0; left: 0; pointer-events: none; display: grid; gap: 2px; max-width: 240px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); font-size: var(--text-xs, 12px); color: var(--text-secondary); }
+.netTip b { color: var(--foreground); font-weight: 500; }
+.netCard { position: absolute; left: 12px; bottom: 12px; max-width: 360px; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.netCardHead { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.netCardHead b { font-weight: 500; }
+.netCardActions { display: flex; gap: 8px; }

@@ -6,9 +6,10 @@ import { SortableDataTable } from '@/components/arc/sortable-data-table/sortable
 import { DonutChart } from '@/components/arc/donut-chart/donut-chart';
 import { Badge } from '@/components/arc/badge/badge';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
-import { type Delta, type State, type Win, pct, span, sumDelta, trendColor, usd } from '@/api';
+import { type State, type Win, pct, span, sumDelta, trendColor, usd } from '@/api';
 import { InfoTip } from './WarRoom';
 import { HistoryLoader } from './HistoryLoader';
+import { NetworkMap } from './NetworkMap';
 import s from '@/app.module.css';
 
 const QUESTIONS = [
@@ -18,62 +19,8 @@ const QUESTIONS = [
   { key: 'hotSmall', label: 'Busy for its size', text: 'Daily volume divided by liquidity is over 5 times the typical pool. Pools under $20K are hidden.' },
 ] as const;
 
-const color = (l?: Delta | null) => (!l ? 'var(--text-muted)' : l.abs >= 0 ? 'var(--success)' : 'var(--danger)');
 
 // Hubs are sectors sorted from losing to gaining; pools orbit their first sector.
-function MigrationMap({ S, w }: { S: State; w: Win }) {
-  const r = S.radar, W = 1160, H = 470;
-  const hubs = [...r.sectors].filter((x) => x.pools).sort((a, b) => (a.liq[w]?.abs ?? 0) - (b.liq[w]?.abs ?? 0));
-  if (!hubs.length) return <EmptyState icon={<Droplets size={24} />} title="No pools yet" description="Solana pools appear after the first refresh." />;
-  const maxRes = Math.max(...hubs.map((x) => x.reserve)) || 1;
-  const pos = new Map(hubs.map((x, i) => [x.id, { x: (W / hubs.length) * (i + 0.5), y: i % 2 ? H * 0.56 : H * 0.4, r: 14 + 22 * Math.sqrt(x.reserve / maxRes) }]));
-  const seen = new Set<string>();
-  const losers = hubs.filter((x) => (x.liq[w]?.abs ?? 0) < 0).slice(0, 2);
-  const gainers = hubs.filter((x) => (x.liq[w]?.abs ?? 0) > 0).slice(-2);
-  return (
-    <svg className={s.chartSvg} viewBox={`0 0 ${W} ${H + 70}`} role="img" aria-label="Solana DEX liquidity by sector, sorted from losing to gaining">
-      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)" /></marker></defs>
-      {hubs.map((hub) => {
-        const h = pos.get(hub.id)!;
-        const mine = Object.values(r.pools).filter((p) => p.sectors[0] === hub.id && !seen.has(p.addr)).sort((a, b) => b.reserve - a.reserve).slice(0, 26);
-        mine.forEach((p) => seen.add(p.addr));
-        return (
-          <g key={hub.id}>
-            {mine.map((p, i) => {
-              const ang = i * 2.39996, dist = h.r + 22 + 22 * Math.sqrt(i); // golden-angle spiral
-              const x = h.x + Math.cos(ang) * dist, y = h.y + Math.sin(ang) * dist * 0.9, c = color(p.liq[w]);
-              return (
-                <g key={p.addr}>
-                  <line x1={h.x} y1={h.y} x2={x} y2={y} stroke={c} strokeOpacity=".3" />
-                  <a href={p.url} target="_blank" rel="noopener noreferrer">
-                    <circle cx={x} cy={y} r={3 + 7 * Math.sqrt(Math.sqrt(p.reserve / maxRes))} fill="var(--surface)" stroke={c} strokeWidth="1.5">
-                      <title>{`${p.name} · ${usd(p.reserve)} · ${p.liq[w] ? pct(p.liq[w]!.pct) : 'no history yet'}`}</title>
-                    </circle>
-                  </a>
-                </g>
-              );
-            })}
-          </g>
-        );
-      })}
-      {losers.flatMap((a) => gainers.map((b) => {
-        const p = pos.get(a.id)!, q = pos.get(b.id)!;
-        return <path key={a.id + b.id} d={`M${p.x},${p.y - p.r} Q${(p.x + q.x) / 2},20 ${q.x},${q.y - q.r}`} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="6 6" markerEnd="url(#arr)"><title>{`Possible shift from ${a.name} to ${b.name}. Not proven.`}</title></path>;
-      }))}
-      {hubs.map((hub) => {
-        const h = pos.get(hub.id)!, l = hub.liq[w], lx = Math.max(90, Math.min(W - 90, h.x));
-        return (
-          <g key={hub.id + 'hub'}>
-            <circle cx={h.x} cy={h.y} r={h.r} fill="var(--surface-raised)" stroke={color(l)} strokeWidth="2.5"><title>{`${hub.name}: ${usd(hub.reserve)} in ${hub.pools} pools`}</title></circle>
-            <text x={lx} y={h.y + h.r + 88} textAnchor="middle" fill="var(--foreground)" fontSize="15" fontWeight="500" paintOrder="stroke" stroke="var(--surface)" strokeWidth="5">{hub.name}</text>
-            <text x={lx} y={h.y + h.r + 106} textAnchor="middle" fill={color(l)} fontSize="14" paintOrder="stroke" stroke="var(--surface)" strokeWidth="5">{l ? `${usd(l.abs)} (${pct(l.pct)})` : usd(hub.reserve)}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function PoolTable({ S, w, addrs }: { S: State; w: Win; addrs: string[] }) {
   if (!addrs.length) {
     const has = !!sumDelta(S.radar.sectors, w);
@@ -132,16 +79,16 @@ export function Radar({ S, w }: { S: State; w: Win }) {
       <div className={s.row}>
         <section className={s.panel}>
           <div className={s.panelHead}>
-            <div><h2>Liquidity migration map</h2><p>Sectors sorted from losing to gaining. Select a pool to open it on GeckoTerminal.</p></div>
+            <div><h2>Liquidity migration map</h2><p>Drag nodes, scroll to zoom, hover to trace links. Moving dots show trading activity.</p></div>
             <span className={s.grow} />
-            <InfoTip text="Hubs are sectors and dots are pools. Color shows observed liquidity change. Dashed arrows mark a possible shift, which is an assumption." />
+            <InfoTip text="Large nodes are sectors, small nodes are pools linked to their sectors. Ring color shows observed liquidity change. Dots flow toward a pool when buys outnumber sells; speed follows turnover. Dashed links between sectors mark a possible shift, which is an assumption." />
           </div>
-          <MigrationMap S={S} w={w} />
+          <NetworkMap S={S} w={w} />
           <div className={s.legend}>
             <span><i style={{ background: 'var(--success)' }} />Liquidity grew</span>
             <span><i style={{ background: 'var(--danger)' }} />Liquidity fell</span>
             <span><i style={{ background: 'var(--text-muted)' }} />No history yet</span>
-            <span>Dashed arrow: possible shift, not proven</span>
+            <span><i style={{ background: 'var(--accent)' }} />Dashed link: possible shift, not proven</span>
           </div>
         </section>
         <div className={s.stack}>
