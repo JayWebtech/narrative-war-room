@@ -25,3 +25,12 @@ npm test
 API keys stay on the server; the browser never sees them. The server listens on 127.0.0.1 only.
 
 Not financial advice.
+
+## Deploy on Railway
+
+1. Create a service from this repo (or `railway up`).
+2. Add a **volume** mounted at `/data`.
+3. Set variables: `COINGECKO_API_KEY`, `COINGECKO_PLAN`, `DEEPSEEK_API_KEY` (optional), `HOST=0.0.0.0`, `DATA_DIR=/data`, `ADMIN_TOKEN` (long random string).
+4. Generate a public domain.
+
+When public, the Refresh and "write report" buttons ask for `ADMIN_TOKEN`; without it set they are disabled. Data still refreshes automatically every 30 minutes.

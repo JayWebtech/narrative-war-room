@@ -547,9 +547,17 @@ document.addEventListener('click', async (e) => {
   else if (d.q) { ui.q = d.q; render(); }
   else if (d.report) { ui.report = d.report; render(); }
   else if (t.id === 'refresh' || t.id === 'gen') {
+    const headers = {};
+    if ((await (await fetch('/api/config')).json()).adminLocked) {
+      const tok = localStorage.adminToken || prompt('Admin token (data also refreshes automatically every 30 min):');
+      if (!tok) return;
+      headers['x-admin-token'] = localStorage.adminToken = tok;
+    }
     t.disabled = true; const label = t.textContent; t.textContent = 'WORKING…';
     try {
-      const r = await (await fetch(t.id === 'gen' ? '/api/report' : '/api/refresh', { method: 'POST' })).json();
+      const res = await fetch(t.id === 'gen' ? '/api/report' : '/api/refresh', { method: 'POST', headers });
+      if (res.status === 403) delete localStorage.adminToken;
+      const r = await res.json();
       if (r.error) alert(r.error);
       if (t.id === 'gen') ui.report = r.name;
       await load();

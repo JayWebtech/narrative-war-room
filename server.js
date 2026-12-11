@@ -7,13 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { delta, matchedPoolDelta, marketCap7d, median, verdict, gauge, capCurve, HOUR } from './metrics.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const DATA = path.join(DIR, 'data');
-const REPORTS = path.join(DIR, 'reports');
+// DATA_DIR: point at a persistent volume in production (e.g. /data on Railway).
+const ROOT = process.env.DATA_DIR || DIR;
+const DATA = path.join(ROOT, 'data');
+const REPORTS = path.join(ROOT, 'reports');
 const SNAP_FILE = path.join(DATA, 'snapshots.jsonl');
 fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(REPORTS, { recursive: true });
 
-const { COINGECKO_API_KEY, COINGECKO_PLAN = 'pro', DEEPSEEK_API_KEY, PORT = 8787 } = process.env;
+const { COINGECKO_API_KEY, COINGECKO_PLAN = 'pro', DEEPSEEK_API_KEY, PORT = 8787, HOST = '127.0.0.1', ADMIN_TOKEN } = process.env;
+const LOCAL = HOST === '127.0.0.1' || HOST === 'localhost';
+// Refresh/report spend API quota: open on localhost, token-only when public, disabled if public with no token.
+const adminOk = (req) => (ADMIN_TOKEN ? req.headers['x-admin-token'] === ADMIN_TOKEN : LOCAL);
 if (!COINGECKO_API_KEY) { console.error('Missing COINGECKO_API_KEY. Run: npm start (reads .env)'); process.exit(1); }
 const CG = COINGECKO_PLAN === 'pro' ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3';
 const CG_HEADER = COINGECKO_PLAN === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
@@ -350,6 +355,8 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(DIR, 'index.html')), 'text/html; charset=utf-8');
     if (url.pathname === '/api/state') return send(res, 200, state);
+    if (req.method === 'POST' && !adminOk(req)) return send(res, 403, { error: ADMIN_TOKEN ? 'Wrong admin token' : 'Disabled: set ADMIN_TOKEN to enable' });
+    if (url.pathname === '/api/config') return send(res, 200, { adminLocked: !LOCAL || !!ADMIN_TOKEN });
     if (url.pathname === '/api/refresh' && req.method === 'POST') { await refresh(); return send(res, 200, { ok: state.status === 'ok', error: state.error }); }
     if (url.pathname === '/api/reports') return send(res, 200, fs.readdirSync(REPORTS).filter((f) => f.endsWith('.md')).sort().reverse());
     if (url.pathname === '/api/report' && req.method === 'POST') return send(res, 200, await writeReport());
@@ -357,7 +364,7 @@ http.createServer(async (req, res) => {
     if (m && fs.existsSync(path.join(REPORTS, m[1]))) return send(res, 200, fs.readFileSync(path.join(REPORTS, m[1]), 'utf8'), 'text/markdown; charset=utf-8');
     send(res, 404, { error: 'not found' });
   } catch (e) { send(res, 500, { error: e.message }); }
-}).listen(PORT, '127.0.0.1', () => console.log(`Narrative War Room on http://localhost:${PORT}`));
+}).listen(PORT, HOST, () => console.log(`Narrative War Room on http://${HOST}:${PORT}`));
 
 refresh();
 setInterval(refresh, REFRESH_MIN * 60e3);
