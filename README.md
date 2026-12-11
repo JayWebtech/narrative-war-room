@@ -14,15 +14,18 @@ CoinGecko has no liquidity history, so the server saves a snapshot every 30 minu
 
 ## Run
 
-Requires Node 20.6+ (uses `--env-file`). No dependencies.
+Requires Node 22.9+. The server has no dependencies; the UI is React + Vite in `web/`, built with [Arc](https://uiarc.dev) components.
 
 ```bash
 cp .env.example .env   # add your keys
+npm run build          # builds web/ into web/dist
 npm start              # http://localhost:8787
 npm test
 ```
 
-API keys stay on the server; the browser never sees them. The server listens on 127.0.0.1 only.
+For UI work, run `npm start` and `npm run dev` together: Vite serves on http://localhost:5173 and proxies `/api` to the server.
+
+API keys stay on the server; the browser never sees them. Locally the server listens on 127.0.0.1 only.
 
 Not financial advice.
 

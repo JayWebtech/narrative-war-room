@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
+    "build": "npm --prefix web ci --include=dev && npm --prefix web run build",
+    "dev": "npm --prefix web run dev",
     "test": "node --test"
   },
   "engines": {

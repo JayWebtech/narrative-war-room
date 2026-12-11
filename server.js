@@ -181,8 +181,8 @@ function build(raw, pools, catMap, t) {
       curve: capCurve(coins),
       top: coins.slice(0, 8).map(tok),
     };
-    // Money = observed liquidity change (best available window), else 7d market cap change.
-    const liqBest = liq[168] ?? liq[24];
+    // Money = observed liquidity change once it covers a day or more; shorter windows are noise, so use 7d market cap until then.
+    const liqBest = [liq[168], liq[24]].find((d) => d && d.hours >= 24) ?? null;
     const volChg = n.dexVolChg24 ?? mvol[24]?.pct ?? null;
     n.verdict = verdict({ vol: volChg, liq: liqBest?.pct ?? null, mc: n.mc7 });
     n.hype = gauge(volChg, 60);
@@ -345,6 +345,19 @@ async function maybeWeeklyReport() {
 }
 
 // ---------- HTTP ----------
+const DIST = path.join(DIR, 'web', 'dist');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+// Built React app from web/dist. Unknown paths fall back to index.html.
+function serveStatic(p, res) {
+  const file = path.normalize(path.join(DIST, decodeURIComponent(p)));
+  const inside = file.startsWith(DIST + path.sep);
+  const target = inside && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(DIST, 'index.html');
+  if (!fs.existsSync(target)) return send(res, 503, 'Frontend not built. Run: npm run build', 'text/plain; charset=utf-8');
+  const hashed = target.includes(path.sep + 'assets' + path.sep);
+  res.writeHead(200, { 'content-type': TYPES[path.extname(target)] || 'application/octet-stream', 'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  fs.createReadStream(target).pipe(res);
+}
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
@@ -353,7 +366,6 @@ const send = (res, code, body, type = 'application/json') => {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(DIR, 'index.html')), 'text/html; charset=utf-8');
     if (url.pathname === '/api/state') return send(res, 200, state);
     if (req.method === 'POST' && !adminOk(req)) return send(res, 403, { error: ADMIN_TOKEN ? 'Wrong admin token' : 'Disabled: set ADMIN_TOKEN to enable' });
     if (url.pathname === '/api/config') return send(res, 200, { adminLocked: !LOCAL || !!ADMIN_TOKEN });
@@ -362,7 +374,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/api/report' && req.method === 'POST') return send(res, 200, await writeReport());
     const m = url.pathname.match(/^\/api\/reports\/(\d{4}-W\d{2}\.md)$/); // strict name: no path traversal
     if (m && fs.existsSync(path.join(REPORTS, m[1]))) return send(res, 200, fs.readFileSync(path.join(REPORTS, m[1]), 'utf8'), 'text/markdown; charset=utf-8');
-    send(res, 404, { error: 'not found' });
+    if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+    serveStatic(url.pathname, res);
   } catch (e) { send(res, 500, { error: e.message }); }
 }).listen(PORT, HOST, () => console.log(`Narrative War Room on http://${HOST}:${PORT}`));
 
