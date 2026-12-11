@@ -11,7 +11,8 @@ import { ChipGroup } from '@/components/arc/chip-group/chip-group';
 import { Badge } from '@/components/arc/badge/badge';
 import { Sparkline } from '@/components/arc/sparkline/sparkline';
 import { Tooltip } from '@/components/arc/tooltip/tooltip';
-import { Alert } from '@/components/arc/alert/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs';
+import { HistoryLoader } from './HistoryLoader';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
 import { type Mover, type Narrative, type State, type Win, VERDICT_TONE, pct, price, span, sumDelta, tone, trendColor, usd } from '@/api';
 import s from '@/app.module.css';
@@ -115,7 +116,8 @@ function Quadrant({ ns, sel, onSelect }: { ns: Narrative[]; sel: string; onSelec
         <span className={s.grow} />
         <InfoTip text="Each dot is a narrative, sized by market cap. Top left is where trading attention runs ahead of capital." />
       </div>
-      <svg className={s.chartSvg} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Narratives by hype and money">
+      <div className={s.quadGrid}>
+      <svg className={s.chartSvg} style={{ maxWidth: 640 }} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Narratives by hype and money">
         <rect x={p} y={p} width={W / 2 - p} height={H / 2 - p} fill="var(--warning)" opacity=".07" />
         <rect x={W / 2} y={p} width={W / 2 - p} height={H / 2 - p} fill="var(--success)" opacity=".06" />
         <rect x={p} y={H / 2} width={W / 2 - p} height={H / 2 - p} fill="var(--danger)" opacity=".06" />
@@ -140,6 +142,19 @@ function Quadrant({ ns, sel, onSelect }: { ns: Narrative[]; sel: string; onSelec
           );
         })}
       </svg>
+      <div>
+        <p className={s.groupTitle}>Biggest gaps</p>
+        <p className={s.small + ' ' + s.muted} style={{ margin: '0 0 8px' }}>Hype score minus money score. A high number means trading is running ahead of capital.</p>
+        <div className={s.list}>
+          {[...dots].sort((a, b) => (b.hype! - b.money!) - (a.hype! - a.money!)).map((n) => (
+            <div className={s.listRow} key={n.id} style={{ gridTemplateColumns: '1fr auto' }}>
+              <button type="button" className={s.linkBtn} aria-current={sel === n.id} onClick={() => onSelect(n.id)}>{n.name}</button>
+              <Badge tone={n.hype! - n.money! > 15 ? 'warning' : n.hype! - n.money! < -15 ? 'success' : 'neutral'} size="sm">{`${n.hype! - n.money! > 0 ? '+' : ''}${n.hype! - n.money!}`}</Badge>
+            </div>
+          ))}
+        </div>
+      </div>
+      </div>
     </section>
   );
 }
@@ -169,6 +184,7 @@ export function WarRoom({ S, w }: { S: State; w: Win }) {
   const [focus, setFocus] = useState('all');
   const [sel, setSel] = useState(() => (ns.find((n) => n.verdict.key === 'hype') ?? [...ns].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0))[0]).id);
   const [verdicts, setVerdicts] = useState<string[]>([]);
+  const [sub, setSub] = useState('quadrant');
   const tree = useMemo(() => treeFor(ns, measure, w), [ns, measure, w]);
   const selected = ns.find((n) => n.id === sel) ?? ns[0];
 
@@ -203,11 +219,7 @@ export function WarRoom({ S, w }: { S: State; w: Win }) {
         <MetricCard label="Solana DEX liquidity" value={Math.round(solLiq / 1e6)} suffix="M" context={solChg ? `Observed over ${span(solChg.hours)}` : `${Object.keys(S.radar.pools).length} pools, history building`} change={solChg ? pct(solChg.pct) : undefined} />
       </div>
 
-      {ns.every((n) => !n.liq[w]) && (
-        <Alert tone="info" title="Liquidity history is building">
-          {`The server saves a snapshot every ${S.refreshMin} minutes. Until two snapshots are at least 20 minutes apart, the money side uses the 7 day market cap change.`}
-        </Alert>
-      )}
+      <HistoryLoader S={S} />
 
       <div className={s.row}>
         <section className={s.panel}>
@@ -229,41 +241,50 @@ export function WarRoom({ S, w }: { S: State; w: Win }) {
         <Drill n={selected} w={w} />
       </div>
 
-      <div className={s.row2}>
-        <Quadrant ns={ns} sel={sel} onSelect={setSel} />
-        <section className={s.panel}>
-          <div className={s.panelHead}><div><h2>Market backdrop</h2><p>Dominance and how much capital confirms the moves</p></div></div>
-          <div className={s.panelBody} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 180px', gap: 16, alignItems: 'center' }}>
-            {g ? <DonutChart label="Crypto market cap share" data={[{ key: 'btc', label: 'Bitcoin', value: g.btc }, { key: 'eth', label: 'Ethereum', value: g.eth }, { key: 'alt', label: 'Everything else', value: 100 - g.btc - g.eth }]} formatValue={(v) => `${v.toFixed(1)}%`} totalLabel="Whole market" size={180} />
-              : <EmptyState title="No market data" description="CoinGecko global data is unavailable right now." />}
-            <Gauge label="Money confirmation" value={conf} detail="Average money score across narratives" thresholds={[{ from: 0, tone: 'danger', label: 'Capital leaving' }, { from: 45, tone: 'warning', label: 'Mixed' }, { from: 55, tone: 'success', label: 'Capital arriving' }]} />
-          </div>
-        </section>
+      <div>
+        <Tabs value={sub} onValueChange={setSub}>
+          <TabsList aria-label="More views">
+            <TabsTrigger value="quadrant">Hype vs money map</TabsTrigger>
+            <TabsTrigger value="table">All narratives</TabsTrigger>
+            <TabsTrigger value="movers">Top movers</TabsTrigger>
+            <TabsTrigger value="backdrop">Market backdrop</TabsTrigger>
+          </TabsList>
+          <TabsContent value="quadrant" className={s.subPanel}><Quadrant ns={ns} sel={sel} onSelect={setSel} /></TabsContent>
+          <TabsContent value="table" className={s.subPanel}>
+            <section className={s.panel}>
+              <div className={s.panelHead}><div><h2>All narratives</h2><p>Select a name to open it in the detail panel</p></div></div>
+              <div className={s.filters}><ChipGroup label="Filter by verdict" options={verdictOptions} value={verdicts} onValueChange={setVerdicts} /></div>
+              {rows.length ? (
+                <SortableDataTable<Row>
+                  rows={rows} rowKey="id" caption="Narratives" itemName={{ one: 'narrative', other: 'narratives' }}
+                  defaultSort={{ key: 'marketCap', direction: 'desc' }}
+                  columns={[
+                    { key: 'name', label: 'Narrative', render: (v, r) => <button type="button" className={s.linkBtn} aria-current={r.id === sel} onClick={() => setSel(r.id)}>{v as string}</button> },
+                    { key: 'verdict', label: 'Verdict', render: (v, r) => <Badge tone={VERDICT_TONE[r.vKey]} size="sm">{v as string}</Badge> },
+                    { key: 'marketCap', label: 'Market cap', render: (v) => (v ? usd(v as number) : <span className={s.muted}>–</span>) },
+                    { key: 'mc7', label: '7d', render: pctCell },
+                    { key: 'dex', label: 'DEX volume 24h', render: pctCell },
+                    { key: 'liq', label: `Liquidity ${w === 24 ? '24h' : '7d'}`, render: (v, r) => (r.hasLiq ? pctCell(v) : <span className={s.muted}>–</span>) },
+                    { key: 'newPools', label: 'New pools' },
+                    { key: 'breadth', label: 'Tokens up', render: (v) => <span title={`${v}% of tokens up over 7 days`}><span className={s.split}><i style={{ width: `${v}%` }} /></span></span> },
+                  ]}
+                />
+              ) : <EmptyState title="No narratives match" description="Clear a filter to see more narratives." />}
+            </section>
+          </TabsContent>
+          <TabsContent value="movers" className={s.subPanel}><Movers m={S.movers} /></TabsContent>
+          <TabsContent value="backdrop" className={s.subPanel}>
+            <section className={s.panel}>
+              <div className={s.panelHead}><div><h2>Market backdrop</h2><p>Dominance and how much capital confirms the moves</p></div></div>
+              <div className={s.panelBody} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 180px', gap: 16, alignItems: 'center' }}>
+                {g ? <DonutChart label="Crypto market cap share" data={[{ key: 'btc', label: 'Bitcoin', value: g.btc }, { key: 'eth', label: 'Ethereum', value: g.eth }, { key: 'alt', label: 'Everything else', value: 100 - g.btc - g.eth }]} formatValue={(v) => `${v.toFixed(1)}%`} totalLabel="Whole market" size={180} />
+                  : <EmptyState title="No market data" description="CoinGecko global data is unavailable right now." />}
+                <Gauge label="Money confirmation" value={conf} detail="Average money score across narratives" thresholds={[{ from: 0, tone: 'danger', label: 'Capital leaving' }, { from: 45, tone: 'warning', label: 'Mixed' }, { from: 55, tone: 'success', label: 'Capital arriving' }]} />
+              </div>
+            </section>
+          </TabsContent>
+        </Tabs>
       </div>
-
-      <section className={s.panel}>
-        <div className={s.panelHead}><div><h2>All narratives</h2><p>Select a name to open it in the detail panel</p></div></div>
-        <div className={s.filters}><ChipGroup label="Filter by verdict" options={verdictOptions} value={verdicts} onValueChange={setVerdicts} /></div>
-        {rows.length ? (
-          <SortableDataTable<Row>
-            rows={rows} rowKey="id" caption="Narratives" itemName={{ one: 'narrative', other: 'narratives' }}
-            defaultSort={{ key: 'marketCap', direction: 'desc' }}
-            columns={[
-              { key: 'name', label: 'Narrative', render: (v, r) => <button type="button" className={s.linkBtn} aria-current={r.id === sel} onClick={() => setSel(r.id)}>{v as string}</button> },
-              { key: 'verdict', label: 'Verdict', render: (v, r) => <Badge tone={VERDICT_TONE[r.vKey]} size="sm">{v as string}</Badge> },
-              { key: 'marketCap', label: 'Market cap', render: (v) => (v ? usd(v as number) : <span className={s.muted}>–</span>) },
-              { key: 'mc7', label: '7d', render: pctCell },
-              { key: 'dex', label: 'DEX volume 24h', render: pctCell },
-              { key: 'liq', label: `Liquidity ${w === 24 ? '24h' : '7d'}`, render: (v, r) => (r.hasLiq ? pctCell(v) : <span className={s.muted}>–</span>) },
-              { key: 'newPools', label: 'New pools' },
-              { key: 'breadth', label: 'Tokens up', render: (v) => <span title={`${v}% of tokens up over 7 days`}><span className={s.split}><i style={{ width: `${v}%` }} /></span></span> },
-            ]}
-          />
-        ) : <EmptyState title="No narratives match" description="Clear a filter to see more narratives." />}
-      </section>
-
-
-      <Movers m={S.movers} />
     </>
   );
 }

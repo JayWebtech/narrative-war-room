@@ -10,6 +10,7 @@ import { Dialog, DialogClose, DialogContent } from '@/components/arc/dialog/dial
 import { PasswordField } from '@/components/arc/password-field/password-field';
 import { Alert } from '@/components/arc/alert/alert';
 import { Skeleton } from '@/components/arc/skeleton/skeleton';
+import { TextShimmer } from '@/components/arc/text-shimmer/text-shimmer';
 import { type State, type Win, adminLocked, adminPost, ago, getState } from '@/api';
 import { WarRoom } from '@/views/WarRoom';
 import { Radar } from '@/views/Radar';
@@ -117,7 +118,8 @@ export default function App() {
           {S?.status === 'error' && <Alert tone="danger" title="Data refresh failed">{S.error ?? 'Unknown error'}</Alert>}
           {!S?.narratives ? (
             <div className={s.loading}>
-              <Alert tone="info" title="Fetching market data">The first load pulls about 80 CoinGecko requests and takes around 30 seconds.</Alert>
+              <TextShimmer as="h2">Fetching market data from CoinGecko</TextShimmer>
+              <p className={s.small + ' ' + s.muted}>The first load makes about 80 requests and takes around 30 seconds.</p>
               <Skeleton lines={5} label="Loading dashboard" />
             </div>
           ) : (

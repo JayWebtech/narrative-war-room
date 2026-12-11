@@ -91,3 +91,12 @@
 .linkBtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .linkBtn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .linkBtn[aria-current="true"] { font-weight: 500; color: var(--foreground); }
+.loader { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 360px); gap: 24px; align-items: center; padding: 16px 20px; }
+.loaderText p { margin: 0; }
+.loaderText p + p { margin-top: 4px; }
+.subTabs { padding: 16px 20px 20px; }
+.subPanel { padding-top: 16px; }
+@media (max-width: 760px) { .loader { grid-template-columns: 1fr; } }
+.loaderTitle { font-size: var(--text-sm); font-weight: 500; color: var(--foreground); }
+.quadGrid { display: grid; grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 24px; padding: 0 20px 20px; align-items: start; }
+@media (max-width: 900px) { .quadGrid { grid-template-columns: 1fr; } }

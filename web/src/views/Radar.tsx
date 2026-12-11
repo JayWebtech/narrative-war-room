@@ -8,6 +8,7 @@ import { Badge } from '@/components/arc/badge/badge';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
 import { type Delta, type State, type Win, pct, span, sumDelta, trendColor, usd } from '@/api';
 import { InfoTip } from './WarRoom';
+import { HistoryLoader } from './HistoryLoader';
 import s from '@/app.module.css';
 
 const QUESTIONS = [
@@ -119,6 +120,7 @@ export function Radar({ S, w }: { S: State; w: Win }) {
 
   return (
     <>
+      <HistoryLoader S={S} />
       <div className={s.kpis}>
         <MetricCard label="Pools tracked" value={pools.length} context={`${r.sectors.length} sectors on Solana DEXs`} />
         <MetricCard label="Tracked liquidity" value={Math.round(tot / 1e6)} suffix="M" context={`${usd(vol)} traded in 24 hours`} />
